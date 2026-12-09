@@ -1,0 +1,52 @@
+plugins {
+    id 'java-library'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'io.github.rlagnlfo1004'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencyManagement {
+    imports {
+        mavenBom 'org.springframework.boot:spring-boot-dependencies:4.1.0'
+    }
+}
+
+dependencies {
+    api 'org.springframework.boot:spring-boot-autoconfigure'
+    api 'org.springframework:spring-aop'
+    api 'org.slf4j:slf4j-api'
+    // 락 구현체. 서비스가 RedissonClient 빈을 직접 등록하지 않으면 스타터가 spring.data.redis.* 로 하나 만든다.
+    api 'org.redisson:redisson:4.8.0'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    // 서비스에 있을 때만 쓰는 의존성이다. 스타터가 대신 끌고 들어가지 않도록 compileOnly 로 둔다.
+    compileOnly 'org.springframework:spring-tx'
+    compileOnly 'io.micrometer:micrometer-core'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework:spring-tx'
+    testImplementation 'io.micrometer:micrometer-core'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // SpEL 에서 #orderId 처럼 파라미터 이름을 쓰려면 이름이 클래스 파일에 남아 있어야 한다.
+    options.compilerArgs << '-parameters'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
