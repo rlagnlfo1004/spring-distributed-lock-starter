@@ -26,28 +26,11 @@ public class LockExecutor {
     private final RedissonClient redisson;
     private final DistributedLockProperties properties;
     private final LockMetrics metrics;
-    private final String keyPrefix;
 
     public LockExecutor(RedissonClient redisson, DistributedLockProperties properties, LockMetrics metrics) {
-        this(redisson, properties, metrics, null);
-    }
-
-    /**
-     * @param applicationName spring.application.name. 접두어를 따로 정하지 않았을 때 "lock:{이름}:" 을 만드는 데 쓴다
-     */
-    public LockExecutor(RedissonClient redisson, DistributedLockProperties properties, LockMetrics metrics,
-            String applicationName) {
         this.redisson = redisson;
         this.properties = properties;
         this.metrics = metrics;
-        this.keyPrefix = keyPrefix(properties.getKeyPrefix(), applicationName);
-    }
-
-    static String keyPrefix(String configured, String applicationName) {
-        if (configured != null) {
-            return configured;
-        }
-        return applicationName == null || applicationName.isBlank() ? "lock:" : "lock:" + applicationName.strip() + ":";
     }
 
     public <T> T execute(LockOptions options, LockAction<T> action) throws Throwable {
@@ -140,7 +123,7 @@ public class LockExecutor {
 
     private String lockName(LockOptions options) {
         String name = options.name().isEmpty() ? "" : options.name() + ":";
-        return keyPrefix + name + options.key();
+        return properties.getKeyPrefix() + name + options.key();
     }
 
     private static Duration elapsed(long sinceNanos) {

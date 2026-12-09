@@ -25,11 +25,10 @@ public class DistributedLockProperties {
     private boolean enabled = true;
 
     /**
-     * Redis 키 앞에 붙이는 접두어. 비워 두면 "lock:{spring.application.name}:" 을 쓰고, 애플리케이션 이름이 없으면 "lock:" 을
-     * 쓴다. 여러 서비스가 Redis 하나를 같이 써도 키가 겹치지 않게 하기 위해서다. 두 서비스가 같은 락을 공유해야 하면 양쪽에
-     * 같은 값을 적는다.
+     * Redis 키 앞에 붙이는 접두어. 서비스마다 Redis 를 따로 쓰므로 서비스 이름은 넣지 않는다. 여러 서비스가 Redis 하나를 같이
+     * 쓰게 되면 "서비스이름:lock:" 처럼 바꾼다.
      */
-    private String keyPrefix;
+    private String keyPrefix = "lock:";
 
     /** 락을 기다리는 최대 시간의 기본값. 애노테이션의 waitTime 이 우선한다. */
     private Duration waitTime = Duration.ofSeconds(5);
@@ -67,7 +66,7 @@ public class DistributedLockProperties {
     }
 
     public void setKeyPrefix(String keyPrefix) {
-        this.keyPrefix = keyPrefix;
+        this.keyPrefix = keyPrefix == null ? "" : keyPrefix;
     }
 
     public Duration getWaitTime() {

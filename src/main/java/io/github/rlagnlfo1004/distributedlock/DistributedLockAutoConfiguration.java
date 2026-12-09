@@ -51,9 +51,8 @@ public class DistributedLockAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public LockExecutor lockExecutor(RedissonClient redissonClient, DistributedLockProperties properties,
-            ObjectProvider<LockMetrics> metrics, Environment environment) {
-        return new LockExecutor(redissonClient, properties, metrics.getIfAvailable(() -> LockMetrics.NOOP),
-                environment.getProperty("spring.application.name"));
+            ObjectProvider<LockMetrics> metrics) {
+        return new LockExecutor(redissonClient, properties, metrics.getIfAvailable(() -> LockMetrics.NOOP));
     }
 
     /** 락이 걸리지 않는 자리에 붙은 애노테이션과 잘못된 key 식을 시작할 때 찾아낸다. */

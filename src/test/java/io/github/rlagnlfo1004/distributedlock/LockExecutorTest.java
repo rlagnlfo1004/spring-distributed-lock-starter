@@ -168,10 +168,15 @@ class LockExecutorTest {
     }
 
     @Test
-    void 접두어를_정하지_않으면_애플리케이션_이름을_넣는다() {
-        assertThat(LockExecutor.keyPrefix(null, "order-api")).isEqualTo("lock:order-api:");
-        assertThat(LockExecutor.keyPrefix(null, null)).isEqualTo("lock:");
-        assertThat(LockExecutor.keyPrefix("shared:lock:", "order-api")).isEqualTo("shared:lock:");
+    void 접두어를_바꾸면_Redis_키에_반영된다() throws Throwable {
+        properties.setKeyPrefix("shop:lock:");
+        RLock prefixed = mock(RLock.class);
+        given(redisson.getLock("shop:lock:order:42")).willReturn(prefixed);
+        given(prefixed.tryLock(5000, TimeUnit.MILLISECONDS)).willReturn(true);
+
+        new LockExecutor(redisson, properties, metrics).execute(LockOptions.of("order", 42L), () -> null);
+
+        verify(prefixed).unlock();
     }
 
     @Test

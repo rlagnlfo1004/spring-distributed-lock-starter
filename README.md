@@ -27,7 +27,7 @@ DB에서 풀 수 있는 문제에는 분산락을 쓰지 않습니다.
 | --- | --- |
 | 애노테이션 | `@DistributedLock(name = "order", key = "#orderId")`를 붙인 메서드를 락 안에서 실행합니다. `key`는 SpEL 식입니다 |
 | 트랜잭션 순서 | 락 획득 → 트랜잭션 시작 → 커밋 → 락 해제 순서를 보장합니다. 이미 트랜잭션이 열린 상태에서 불리면 예외를 던집니다 |
-| 키 규약 | Redis 키를 `lock:{서비스 이름}:{name}:{key}` 형식으로 만듭니다 |
+| 키 규약 | Redis 키를 `lock:{name}:{key}` 형식으로 만듭니다 |
 | 오용 방지 | 시작할 때 `private`·`static`·`final` 메서드에 붙은 애노테이션을 경고하고, 잘못된 `key` 식은 시작을 실패시킵니다 |
 | 만료 연장 | `leaseTime`을 정하지 않으면 Redisson watchdog이 메서드가 끝날 때까지 만료 시간을 연장합니다 |
 | 획득 실패 | 대기 시간 안에 잡지 못하거나 Redis 호출이 실패하면 메서드를 실행하지 않고 `LockAcquisitionException`을 던집니다 |
@@ -52,7 +52,7 @@ public void pay(Long orderId) {
 }
 ```
 
-`spring.application.name`이 `order-api`이면 Redis 키는 `lock:order-api:order:42`가 됩니다. 애플리케이션 이름이 없으면 `lock:order:42`가 됩니다. `key`에는 `#request.memberId`나 `#couponCode + ':' + #memberId`처럼 SpEL 식을 쓸 수 있습니다.
+Redis 키는 `lock:order:42`가 됩니다. `key`에는 `#request.memberId`나 `#couponCode + ':' + #memberId`처럼 SpEL 식을 쓸 수 있습니다.
 
 기본값을 바꿀 때만 설정을 씁니다.
 
@@ -60,7 +60,7 @@ public void pay(Long orderId) {
 platform:
   distributed-lock:
     enabled: true                 # false면 스타터 전체를 끕니다
-    key-prefix:                   # 비워 두면 "lock:{spring.application.name}:"을 씁니다. 두 서비스가 락을 공유하면 같은 값을 적습니다
+    key-prefix: "lock:"           # Redis 키 접두어. 여러 서비스가 Redis 하나를 같이 쓰게 되면 "서비스이름:lock:"으로 바꿉니다
     wait-time: 5s                 # 락을 기다리는 최대 시간
     lease-time:                   # 비워 두면 watchdog이 연장합니다. 값을 정하면 그 시간 뒤에 락이 풀립니다
     long-hold-threshold: 10s      # 락을 이보다 오래 잡고 있었으면 WARN 로그를 남깁니다
@@ -130,7 +130,7 @@ lockExecutor.execute(LockOptions.of("order", orderId), () -> orderService.pay(or
 - `key`의 `#orderId`는 파라미터 이름으로 찾습니다. Spring Boot Gradle 플러그인은 `-parameters` 옵션을 기본으로 켜므로 보통은 신경 쓰지 않아도 됩니다. 결과가 null이거나 비어 있으면 예외를 던집니다.
 - Redis 클러스터나 센티널을 쓰는 서비스는 `RedissonClient` 빈을 직접 등록합니다. 그러면 스타터는 클라이언트를 만들지 않고 그 빈을 씁니다.
 - `private`, `static`, `final` 메서드는 프록시가 가로채지 못합니다. 시작할 때 `distributed_lock_not_applied` WARN 로그로 알립니다.
-- `name`을 비우면 Redis 키가 `lock:order-api:42`처럼 `key`만으로 만들어집니다. 주문 42번과 쿠폰 42번이 같은 락을 잡게 되므로 `name`을 적는 것을 권장합니다.
+- `name`을 비우면 Redis 키가 `lock:42`처럼 `key`만으로 만들어집니다. 주문 42번과 쿠폰 42번이 같은 락을 잡게 되므로 `name`을 적는 것을 권장합니다.
 
 ## 한계
 
