@@ -2,6 +2,7 @@ package io.github.rlagnlfo1004.distributedlock;
 
 import io.github.rlagnlfo1004.distributedlock.aop.DistributedLockInterceptor;
 import io.github.rlagnlfo1004.distributedlock.aop.LockAutoProxyRegistrar;
+import io.github.rlagnlfo1004.distributedlock.aop.LockUsageValidator;
 import io.github.rlagnlfo1004.distributedlock.metrics.LockMetrics;
 import io.github.rlagnlfo1004.distributedlock.metrics.MicrometerLockMetrics;
 import io.github.rlagnlfo1004.distributedlock.redisson.RedissonClientFactory;
@@ -50,8 +51,17 @@ public class DistributedLockAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public LockExecutor lockExecutor(RedissonClient redissonClient, DistributedLockProperties properties,
-            ObjectProvider<LockMetrics> metrics) {
-        return new LockExecutor(redissonClient, properties, metrics.getIfAvailable(() -> LockMetrics.NOOP));
+            ObjectProvider<LockMetrics> metrics, Environment environment) {
+        return new LockExecutor(redissonClient, properties, metrics.getIfAvailable(() -> LockMetrics.NOOP),
+                environment.getProperty("spring.application.name"));
+    }
+
+    /** 락이 걸리지 않는 자리에 붙은 애노테이션과 잘못된 key 식을 시작할 때 찾아낸다. */
+    @Bean
+    @ConditionalOnProperty(prefix = "platform.distributed-lock", name = "validate-usage", havingValue = "true",
+            matchIfMissing = true)
+    public static LockUsageValidator lockUsageValidator() {
+        return new LockUsageValidator();
     }
 
     /**

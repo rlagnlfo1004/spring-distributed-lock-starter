@@ -26,11 +26,28 @@ public class LockExecutor {
     private final RedissonClient redisson;
     private final DistributedLockProperties properties;
     private final LockMetrics metrics;
+    private final String keyPrefix;
 
     public LockExecutor(RedissonClient redisson, DistributedLockProperties properties, LockMetrics metrics) {
+        this(redisson, properties, metrics, null);
+    }
+
+    /**
+     * @param applicationName spring.application.name. 접두어를 따로 정하지 않았을 때 "lock:{이름}:" 을 만드는 데 쓴다
+     */
+    public LockExecutor(RedissonClient redisson, DistributedLockProperties properties, LockMetrics metrics,
+            String applicationName) {
         this.redisson = redisson;
         this.properties = properties;
         this.metrics = metrics;
+        this.keyPrefix = keyPrefix(properties.getKeyPrefix(), applicationName);
+    }
+
+    static String keyPrefix(String configured, String applicationName) {
+        if (configured != null) {
+            return configured;
+        }
+        return applicationName == null || applicationName.isBlank() ? "lock:" : "lock:" + applicationName.strip() + ":";
     }
 
     public <T> T execute(LockOptions options, LockAction<T> action) throws Throwable {
@@ -42,7 +59,12 @@ public class LockExecutor {
         boolean outerTransaction = TransactionBoundary.isTransactionActive();
         if (outerTransaction && properties.getOuterTransaction() == OuterTransaction.FAIL) {
             throw new IllegalStateException("이미 트랜잭션이 열린 상태에서 분산락 '" + lockName + "' 을 잡으려고 했습니다. "
-                    + "락은 트랜잭션 바깥에서 잡아야 커밋이 끝난 뒤에 풀립니다.");
+                    + "락은 트랜잭션 바깥에서 잡아야 합니다. 바깥 메서드의 @Transactional 을 락 메서드 안쪽으로 옮기거나, "
+                    + "옮기는 동안에는 platform.distributed-lock.outer-transaction=release-after-completion 을 씁니다.");
+        }
+        if (outerTransaction) {
+            log.warn("distributed_lock_inside_transaction lock={} : 트랜잭션이 열린 뒤에 락을 잡습니다. 락을 기다리는 동안 "
+                    + "DB 커넥션을 쥐고 있고, 락을 잡기 전에 읽은 값은 최신이 아닐 수 있습니다.", lockName);
         }
 
         RLock lock = acquire(lockName, metricName, waitTime, leaseTime);
@@ -118,7 +140,7 @@ public class LockExecutor {
 
     private String lockName(LockOptions options) {
         String name = options.name().isEmpty() ? "" : options.name() + ":";
-        return properties.getKeyPrefix() + name + options.key();
+        return keyPrefix + name + options.key();
     }
 
     private static Duration elapsed(long sinceNanos) {

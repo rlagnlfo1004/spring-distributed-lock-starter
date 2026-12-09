@@ -168,6 +168,13 @@ class LockExecutorTest {
     }
 
     @Test
+    void 접두어를_정하지_않으면_애플리케이션_이름을_넣는다() {
+        assertThat(LockExecutor.keyPrefix(null, "order-api")).isEqualTo("lock:order-api:");
+        assertThat(LockExecutor.keyPrefix(null, null)).isEqualTo("lock:");
+        assertThat(LockExecutor.keyPrefix("shared:lock:", "order-api")).isEqualTo("shared:lock:");
+    }
+
+    @Test
     void key_가_비어_있으면_락을_만들지_않는다() {
         assertThatThrownBy(() -> LockOptions.of("order", " ")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> LockOptions.of("order", null)).isInstanceOf(IllegalArgumentException.class);

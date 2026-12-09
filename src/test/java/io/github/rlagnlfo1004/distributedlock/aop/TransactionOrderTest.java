@@ -64,8 +64,8 @@ class TransactionOrderTest {
     }
 
     @Test
-    void 바깥_트랜잭션_안에서_불리면_바깥_트랜잭션이_커밋된_뒤에_락을_푼다() {
-        runner.run(context -> {
+    void release_after_completion_이면_바깥_트랜잭션이_커밋된_뒤에_락을_푼다() {
+        runner.withPropertyValues("platform.distributed-lock.outer-transaction=release-after-completion").run(context -> {
             EVENTS.clear();
             TransactionTemplate outer = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
 
@@ -79,8 +79,8 @@ class TransactionOrderTest {
     }
 
     @Test
-    void outer_transaction_이_FAIL_이면_바깥_트랜잭션_안에서_락을_잡지_않는다() {
-        runner.withPropertyValues("platform.distributed-lock.outer-transaction=fail").run(context -> {
+    void 기본값은_바깥_트랜잭션_안에서_락을_잡지_않고_예외를_던진다() {
+        runner.run(context -> {
             EVENTS.clear();
             TransactionTemplate outer = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
 

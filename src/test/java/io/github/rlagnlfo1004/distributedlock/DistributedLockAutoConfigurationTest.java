@@ -8,6 +8,9 @@ import io.github.rlagnlfo1004.distributedlock.metrics.MicrometerLockMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.redisson.api.RedissonClient;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -16,6 +19,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+@ExtendWith(OutputCaptureExtension.class)
 class DistributedLockAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -76,6 +80,35 @@ class DistributedLockAutoConfigurationTest {
     void 대기_시간이_음수면_시작할_때_실패한다() {
         runner.withUserConfiguration(UserRedisson.class).withPropertyValues("platform.distributed-lock.wait-time=-1s")
                 .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void private_메서드에_붙은_애노테이션은_시작할_때_경고한다(CapturedOutput output) {
+        runner.withUserConfiguration(UserRedisson.class).withBean(MisusedService.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(output).contains("distributed_lock_not_applied method=MisusedService.hidden reason=private");
+        });
+    }
+
+    @Test
+    void key_식이_문법에_맞지_않으면_시작할_때_실패한다() {
+        runner.withUserConfiguration(UserRedisson.class).withBean(BrokenKeyService.class)
+                .run(context -> assertThat(context).hasFailed().getFailure().rootCause()
+                        .hasMessageContaining("#id +"));
+    }
+
+    static class MisusedService {
+
+        @DistributedLock(key = "#id")
+        private void hidden(Long id) {
+        }
+    }
+
+    static class BrokenKeyService {
+
+        @DistributedLock(key = "#id +")
+        public void run(Long id) {
+        }
     }
 
     @Configuration(proxyBeanMethods = false)

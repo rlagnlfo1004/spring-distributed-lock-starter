@@ -9,17 +9,27 @@ public class DistributedLockProperties {
 
     /** 바깥 트랜잭션 안에서 락 메서드가 불렸을 때의 동작. */
     public enum OuterTransaction {
-        /** 락을 메서드가 끝날 때 풀지 않고, 바깥 트랜잭션이 커밋되거나 롤백된 뒤에 푼다. */
-        RELEASE_AFTER_COMPLETION,
-        /** 락을 잡지 않고 예외를 던진다. 락을 항상 트랜잭션 바깥에서 잡도록 강제하고 싶을 때 쓴다. */
-        FAIL
+        /**
+         * 락을 잡지 않고 예외를 던진다(기본값). 트랜잭션이 먼저 열려 있으면 락을 기다리는 동안 DB 커넥션을 쥐고 있게 되고, 락을
+         * 잡기 전에 읽은 값이 있으면 락 안에서도 옛 값을 보게 된다. 호출 구조가 잘못된 것이므로 개발 단계에서 바로 드러나게 한다.
+         */
+        FAIL,
+        /**
+         * 락을 메서드가 끝날 때 풀지 않고, 바깥 트랜잭션이 커밋되거나 롤백된 뒤에 푼다. 기존 서비스를 옮기는 동안 쓰는 값이다.
+         * 커밋 전에 락이 풀리는 문제는 막지만 FAIL 에 적은 두 문제는 남으므로, 호출될 때마다 WARN 로그를 남긴다.
+         */
+        RELEASE_AFTER_COMPLETION
     }
 
     /** 이 스타터의 자동 설정을 켤지 정한다. */
     private boolean enabled = true;
 
-    /** Redis 키 앞에 붙이는 접두어. 여러 서비스가 Redis 하나를 같이 쓰면 "서비스이름:lock:" 처럼 바꾼다. */
-    private String keyPrefix = "lock:";
+    /**
+     * Redis 키 앞에 붙이는 접두어. 비워 두면 "lock:{spring.application.name}:" 을 쓰고, 애플리케이션 이름이 없으면 "lock:" 을
+     * 쓴다. 여러 서비스가 Redis 하나를 같이 써도 키가 겹치지 않게 하기 위해서다. 두 서비스가 같은 락을 공유해야 하면 양쪽에
+     * 같은 값을 적는다.
+     */
+    private String keyPrefix;
 
     /** 락을 기다리는 최대 시간의 기본값. 애노테이션의 waitTime 이 우선한다. */
     private Duration waitTime = Duration.ofSeconds(5);
@@ -39,7 +49,10 @@ public class DistributedLockProperties {
      */
     private int order = Ordered.HIGHEST_PRECEDENCE + 100;
 
-    private OuterTransaction outerTransaction = OuterTransaction.RELEASE_AFTER_COMPLETION;
+    private OuterTransaction outerTransaction = OuterTransaction.FAIL;
+
+    /** 시작할 때 private·static·final 메서드에 붙은 애노테이션과 잘못된 key 식을 찾아 알릴지 정한다. */
+    private boolean validateUsage = true;
 
     public boolean isEnabled() {
         return enabled;
@@ -54,7 +67,7 @@ public class DistributedLockProperties {
     }
 
     public void setKeyPrefix(String keyPrefix) {
-        this.keyPrefix = keyPrefix == null ? "" : keyPrefix;
+        this.keyPrefix = keyPrefix;
     }
 
     public Duration getWaitTime() {
@@ -94,6 +107,14 @@ public class DistributedLockProperties {
 
     public void setOrder(int order) {
         this.order = order;
+    }
+
+    public boolean isValidateUsage() {
+        return validateUsage;
+    }
+
+    public void setValidateUsage(boolean validateUsage) {
+        this.validateUsage = validateUsage;
     }
 
     public OuterTransaction getOuterTransaction() {
