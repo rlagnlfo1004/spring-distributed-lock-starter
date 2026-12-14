@@ -141,6 +141,17 @@ lockExecutor.execute(LockOptions.of("order", orderId), () -> orderService.pay(or
 
 ## 요구 사항
 
-- Java 17
-- Spring Boot 4.1
+- Java 17 이상
+- Spring Boot 3.4 이상의 3.x, 또는 Spring Boot 4.x
 - Redis (단일 서버는 설정 없이 연결합니다)
+
+스타터는 Spring Boot 3과 4에 공통으로 있는 API만 쓰므로 jar 하나로 두 버전에서 동작합니다. 빌드할 때 같은 테스트를 Spring Boot 3.4.4와 4.1.0으로 각각 실행합니다(`./gradlew test boot3Test`). 실제 Redis를 쓰는 테스트는 Docker가 없으면 건너뜁니다.
+
+스타터는 서비스의 Spring Boot 버전을 바꾸지 않습니다. 다만 Redisson 4.8.0이 Netty 4.2와 Reactor 3.8을 요구하므로, Spring Boot 3 서비스에서는 BOM을 가져오는 방식에 따라 이 라이브러리들의 버전이 달라집니다.
+
+| BOM을 가져오는 방식 | Spring Boot 3.4.4 서비스에서 선택되는 버전 |
+| --- | --- |
+| `io.spring.dependency-management` 플러그인 | Netty 4.1.119, Reactor 3.7.4 (Spring Boot가 정한 버전) |
+| `platform(...)` | Redisson이 쓰는 Netty 모듈은 4.2.18, Reactor 3.8.5. `netty-codec-http`처럼 Redisson이 쓰지 않는 모듈은 4.1.119 |
+
+두 방식 모두 락, Lettuce, WebClient를 함께 쓰는 서비스로 동작을 확인했습니다.

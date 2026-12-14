@@ -31,11 +31,14 @@ import org.springframework.core.env.Environment;
  *
  * 서비스가 RedissonClient, LockExecutor, LockMetrics 를 직접 등록하면 스타터의 빈은 물러난다(ConditionalOnMissingBean).
  * 자동 구성 순서는 Micrometer 의 MeterRegistry 가 먼저 만들어진 뒤로 잡는다. 클래스 이름을 문자열로 적은 이유는 그 모듈이
- * 없는 서비스에서도 이 클래스가 로딩되게 하기 위해서다.
+ * 없는 서비스에서도 이 클래스가 로딩되게 하기 위해서다. Spring Boot 3 와 4 는 이 클래스들의 패키지가 달라서 두 이름을 모두
+ * 적는다. 클래스패스에 없는 이름은 무시된다.
  */
 @AutoConfiguration(afterName = {
         "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration",
-        "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration" })
+        "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration",
+        "org.springframework.boot.actuate.autoconfigure.metrics.MetricsAutoConfiguration",
+        "org.springframework.boot.actuate.autoconfigure.metrics.CompositeMeterRegistryAutoConfiguration" })
 @EnableConfigurationProperties(DistributedLockProperties.class)
 @ConditionalOnProperty(prefix = "platform.distributed-lock", name = "enabled", havingValue = "true", matchIfMissing = true)
 @Import(LockAutoProxyRegistrar.class)

@@ -13,25 +13,48 @@ java {
     withSourcesJar()
 }
 
+// Spring Boot 3 와 4 를 함께 지원한다. main 은 두 버전에 공통으로 있는 API 만 쓰므로 Boot 4 로 한 번만 컴파일한다.
+// boot3Test 는 그 클래스와 테스트를 Boot 3 의존성만으로 실행해서 Boot 3 서비스에서도 동작하는지 확인한다.
+def boot3Version = '3.4.4'
+def boot4Version = '4.1.0'
+def redissonVersion = '4.8.0'
+
+sourceSets {
+    boot3Test {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencyManagement {
     imports {
-        mavenBom 'org.springframework.boot:spring-boot-dependencies:4.1.0'
+        mavenBom "org.springframework.boot:spring-boot-dependencies:${boot4Version}"
+    }
+    configurations(project.configurations.boot3TestCompileClasspath, project.configurations.boot3TestRuntimeClasspath) {
+        imports {
+            mavenBom("org.springframework.boot:spring-boot-dependencies:${boot3Version}") {
+                // Boot 3.4 가 정한 Testcontainers 는 Docker 29 이상에 연결하지 못해 Redis 테스트를 건너뛴다.
+                bomProperty 'testcontainers.version', '1.21.4'
+            }
+        }
     }
 }
 
 dependencies {
-    api 'org.springframework.boot:spring-boot-autoconfigure'
-    api 'org.springframework:spring-aop'
-    api 'org.slf4j:slf4j-api'
     // 락 구현체. 서비스가 RedissonClient 빈을 직접 등록하지 않으면 스타터가 spring.data.redis.* 로 하나 만든다.
-    api 'org.redisson:redisson:4.8.0'
+    api "org.redisson:redisson:${redissonVersion}"
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
-    // 서비스에 있을 때만 쓰는 의존성이다. 스타터가 대신 끌고 들어가지 않도록 compileOnly 로 둔다.
+    // 서비스가 이미 가지고 있거나, 있을 때만 쓰는 의존성이다. 스타터가 대신 끌고 들어가지 않도록 compileOnly 로 둔다.
+    // spring-boot-autoconfigure 를 api 로 두면 배포 POM 에 Boot 4 버전이 박혀서, BOM 을 platform() 으로 가져오는
+    // Boot 3 서비스에서는 Gradle 이 높은 버전(4.x)을 골라 Boot 3 와 4 jar 가 섞인다.
+    compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
+    compileOnly 'org.springframework:spring-aop'
+    compileOnly 'org.slf4j:slf4j-api'
     compileOnly 'org.springframework:spring-tx'
     compileOnly 'io.micrometer:micrometer-core'
 
@@ -40,6 +63,13 @@ dependencies {
     testImplementation 'io.micrometer:micrometer-core'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    boot3TestImplementation "org.redisson:redisson:${redissonVersion}"
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-test'
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-actuator'
+    boot3TestImplementation 'org.springframework:spring-tx'
+    boot3TestImplementation 'org.testcontainers:junit-jupiter'
+    boot3TestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -49,4 +79,16 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+def boot3Test = tasks.register('boot3Test', Test) {
+    description = 'Spring Boot 3 의존성으로 스타터를 띄워 테스트한다. Boot 4 로 컴파일한 test 의 테스트도 함께 실행한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.boot3Test.output.classesDirs + sourceSets.test.output.classesDirs
+    classpath = sourceSets.boot3Test.runtimeClasspath + sourceSets.test.output
+    useJUnitPlatform()
+}
+
+tasks.named('check') {
+    dependsOn boot3Test
 }
